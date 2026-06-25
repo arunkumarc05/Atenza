@@ -1,0 +1,11 @@
+fastapi
+uvicorn
+pydantic
+opencv-python
+numpy
+mediapipe
+face_recognition
+supabase
+python-multipart
+python-dotenv
+gunicorn
