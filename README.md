@@ -122,3 +122,4 @@ The server will run on `http://localhost:8000`.
 * **Offline Local Cache**: Synchronize database queries if the institutional network drops offline mid-lecture.
 * **Push Notifications**: Direct notifications using mobile WebPush tokens when class sessions begin.
 * **Auto-Schedule Sync**: Integrate with Outlook/Google Calendars to automatically fetch classroom codes.
+
