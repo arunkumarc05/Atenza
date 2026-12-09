@@ -40,16 +40,11 @@ export const StudentDashboard: React.FC = () => {
     const allSessions = mockDb.getSessions();
     const allAttendance = mockDb.getAttendance();
     const allSubjects = mockDb.getSubjects();
-    const allDepts = mockDb.getDepartments();
 
-    // Filter sessions and attendance for this student's department or subjects
-    // Student subjects are determined by classes enrolled.
-    // For simplicity, we filter database attendance records that belong to this student
+    // Filter sessions and attendance for this student
     const studentLogs = allAttendance.filter((a: any) => a.student_id === user.id);
     
     // Calculate subject-wise attendance
-    // Find all subjects assigned to student's department/class
-    // In our mock model: c1 class is assigned to CSE Section A. alex (u4) is in d1 department.
     const userClassSubjects = allSubjects.filter((s: any) => s.class_id === 'c1'); // alex class c1
     
     const subjectList: any[] = [];
@@ -57,19 +52,15 @@ export const StudentDashboard: React.FC = () => {
     let warningList: string[] = [];
 
     userClassSubjects.forEach((sub: any) => {
-      // Find conducted sessions for this subject
       const subSessions = allSessions.filter((sess: any) => sess.subject_id === sub.subject_id);
       const totalSub = subSessions.length;
       
-      // Find times student was present for this subject
       const studentSubLogs = studentLogs.filter((log: any) => {
-        // Find session
         const sess = subSessions.find(s => s.session_id === log.session_id);
         return sess && log.status === 'present';
       });
       const presentSub = studentSubLogs.length;
       
-      // Default to 100% if no classes held yet, otherwise actual percentage
       const percentage = totalSub === 0 ? 100 : Math.round((presentSub / totalSub) * 100);
       
       subjectList.push({
@@ -89,7 +80,6 @@ export const StudentDashboard: React.FC = () => {
 
     setSubjectAttendance(subjectList);
 
-    // Calculate overall stats
     const avgOverall = subjectList.length > 0 ? Math.round(presentSum / subjectList.length) : 0;
     setStats({
       overall: avgOverall,
@@ -98,7 +88,6 @@ export const StudentDashboard: React.FC = () => {
       warningSubjects: warningList
     });
 
-    // Populate recent logs
     const logsDetailed = studentLogs.map((log: any) => {
       const session = allSessions.find((s: any) => s.session_id === log.session_id);
       const subject = allSubjects.find((sub: any) => sub.subject_id === (session?.subject_id || log.subject_id));
@@ -114,7 +103,6 @@ export const StudentDashboard: React.FC = () => {
 
     setRecentLogs(logsDetailed);
 
-    // Chart data representing monthly attendance rate
     setChartData([
       { name: 'Jan', rate: 82 },
       { name: 'Feb', rate: 78 },
@@ -125,6 +113,28 @@ export const StudentDashboard: React.FC = () => {
 
   }, [user]);
 
+  const handleExportCSV = () => {
+    if (subjectAttendance.length === 0) {
+      alert("No attendance data available to export.");
+      return;
+    }
+
+    let csvContent = "Subject Code,Subject Name,Conducted Classes,Classes Present,Attendance Percentage\n";
+    subjectAttendance.forEach(sub => {
+      csvContent += `"${sub.code}","${sub.name}",${sub.totalClasses},${sub.present},"${sub.percentage}%"\n`;
+    });
+
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.setAttribute("href", url);
+    link.setAttribute("download", `${user.name.replace(/\s+/g, '_')}_attendance_summary_${new Date().toISOString().split('T')[0]}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
+
   if (!user) return null;
 
   return (
@@ -132,7 +142,9 @@ export const StudentDashboard: React.FC = () => {
       {/* HEADER CARD */}
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight">Student Dashboard</h1>
+          <h1 className="text-3xl font-bold tracking-tight text-slate-50 flex items-center gap-2">
+            Student Dashboard
+          </h1>
           <p className="text-slate-400 text-sm mt-1">Real-time AI attendance stats and schedules</p>
         </div>
         <div className="flex gap-3">
@@ -146,8 +158,8 @@ export const StudentDashboard: React.FC = () => {
             </Link>
           )}
           <button 
-            onClick={() => alert("Downloading attendance sheet...")} 
-            className="flex items-center space-x-2 bg-white/5 border border-white/5 hover:bg-white/10 text-slate-300 hover:text-white font-semibold text-xs px-4 py-2.5 rounded-xl transition-all"
+            onClick={handleExportCSV} 
+            className="flex items-center space-x-2 bg-white/5 border border-white/5 hover:bg-white/10 text-slate-300 hover:text-slate-100 font-semibold text-xs px-4 py-2.5 rounded-xl transition-all cursor-pointer"
           >
             <FileDown className="w-4 h-4" />
             <span>Export Report</span>
@@ -166,7 +178,7 @@ export const StudentDashboard: React.FC = () => {
                 {user.name.split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase()}
               </div>
               <div>
-                <h3 className="font-bold text-white text-lg">{user.name}</h3>
+                <h3 className="font-bold text-slate-50 text-lg">{user.name}</h3>
                 <p className="text-xs text-indigo-400 font-semibold">{user.reg_number}</p>
               </div>
             </div>
@@ -174,11 +186,11 @@ export const StudentDashboard: React.FC = () => {
             <div className="space-y-2 mt-2 text-xs text-slate-400">
               <div className="flex justify-between">
                 <span>Department:</span>
-                <span className="text-slate-200 font-medium truncate max-w-[150px]">Computer Science</span>
+                <span className="text-slate-100 font-medium truncate max-w-[150px]">Computer Science</span>
               </div>
               <div className="flex justify-between">
                 <span>Academic Year:</span>
-                <span className="text-slate-200 font-medium">{user.year}rd Year</span>
+                <span className="text-slate-100 font-medium">{user.year}rd Year</span>
               </div>
               <div className="flex justify-between">
                 <span>Biometrics:</span>
@@ -194,18 +206,17 @@ export const StudentDashboard: React.FC = () => {
         <div className="glass-card p-6 rounded-3xl flex items-center justify-between relative overflow-hidden">
           <div className="space-y-1">
             <h4 className="text-xs text-slate-500 font-semibold uppercase tracking-wider">Overall Attendance</h4>
-            <p className="text-3xl font-extrabold text-white mt-2">{stats.overall}%</p>
+            <p className="text-3xl font-extrabold text-slate-50 mt-2">{stats.overall}%</p>
             <p className="text-xs text-slate-400 mt-1">Required: 75% min</p>
             <span className={`inline-flex items-center text-[10px] font-bold px-2 py-0.5 rounded-full mt-2 ${
-              stats.overall >= 75 ? 'bg-emerald-500/10 text-emerald-400' : 'bg-rose-500/10 text-rose-400 animate-pulse'
+              stats.overall >= 75 ? 'bg-emerald-500/10 text-emerald-400' : 'bg-rose-500/10 text-rose-400'
             }`}>
               {stats.overall >= 75 ? 'Eligible' : 'Deported Warning'}
             </span>
           </div>
 
-          {/* Radial circular progress svg */}
           <div className="relative w-24 h-24">
-            <svg className="w-full h-full transform -rotate-95" viewBox="0 0 36 36">
+            <svg className="w-full h-full transform -rotate-90" viewBox="0 0 36 36">
               <path
                 className="text-slate-800"
                 strokeWidth="3"
@@ -241,7 +252,7 @@ export const StudentDashboard: React.FC = () => {
           <div className="flex justify-between items-start">
             <div>
               <h4 className="text-xs text-slate-500 font-semibold uppercase tracking-wider">Attendance Status</h4>
-              <p className="text-xl font-bold text-white mt-1.5">
+              <p className="text-xl font-bold text-slate-50 mt-1.5">
                 {stats.warningSubjects.length === 0 ? 'Good Standing' : 'Risk Warning'}
               </p>
             </div>
@@ -277,7 +288,7 @@ export const StudentDashboard: React.FC = () => {
         <div className="lg:col-span-2 glass-card p-6 rounded-3xl flex flex-col justify-between">
           <div className="flex justify-between items-center mb-6">
             <div>
-              <h3 className="font-bold text-base text-white">Attendance Trend</h3>
+              <h3 className="font-bold text-base text-slate-50">Attendance Trend</h3>
               <p className="text-xs text-slate-400">Monthly breakdown of scan verification rate</p>
             </div>
           </div>
@@ -312,7 +323,7 @@ export const StudentDashboard: React.FC = () => {
         {/* Subject-Wise Progression Bars */}
         <div className="glass-card p-6 rounded-3xl flex flex-col justify-between">
           <div>
-            <h3 className="font-bold text-base text-white mb-6">Subject Breakdown</h3>
+            <h3 className="font-bold text-base text-slate-50 mb-6">Subject Breakdown</h3>
             <div className="space-y-4 max-h-[250px] overflow-y-auto pr-1">
               {subjectAttendance.map((sub: any) => (
                 <div key={sub.id} className="space-y-1.5">
@@ -322,7 +333,7 @@ export const StudentDashboard: React.FC = () => {
                       {sub.percentage}%
                     </span>
                   </div>
-                  <div className="w-full bg-slate-800 h-2 rounded-full overflow-hidden">
+                  <div className="w-full bg-slate-800/50 h-2 rounded-full overflow-hidden">
                     <div 
                       className={`h-full rounded-full transition-all duration-500 bg-gradient-to-r ${
                         sub.percentage >= 75 
@@ -345,7 +356,7 @@ export const StudentDashboard: React.FC = () => {
 
       {/* RECENT ACTIVITY LOGS */}
       <div className="glass-card p-6 rounded-3xl">
-        <h3 className="font-bold text-base text-white mb-6">Recent Activity Logs</h3>
+        <h3 className="font-bold text-base text-slate-50 mb-6">Recent Activity Logs</h3>
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs border-collapse">
             <thead>
@@ -360,7 +371,7 @@ export const StudentDashboard: React.FC = () => {
             <tbody className="divide-y divide-white/5">
               {recentLogs.map((log: any) => (
                 <tr key={log.id} className="hover:bg-white/5 transition-colors">
-                  <td className="py-3.5 pl-2 font-medium text-slate-200">{log.subject}</td>
+                  <td className="py-3.5 pl-2 font-medium text-slate-100">{log.subject}</td>
                   <td className="py-3.5 text-slate-400">{log.date}</td>
                   <td className="py-3.5 text-slate-400">
                     <span className="flex items-center gap-1">

@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useLocation } from 'react-router-dom';
 import { useAuth } from '../../store/authContext';
 import { mockDb } from '../../services/supabaseClient';
 import { 
@@ -18,6 +19,7 @@ import {
 
 export const AdminUsers: React.FC = () => {
   const { user } = useAuth();
+  const location = useLocation();
   
   const [activeTab, setActiveTab] = useState<'approvals' | 'students' | 'faculty' | 'courses'>('approvals');
   const [allUsers, setAllUsers] = useState<any[]>([]);
@@ -37,6 +39,14 @@ export const AdminUsers: React.FC = () => {
     if (!user) return;
     loadData();
   }, [user]);
+
+  useEffect(() => {
+    const hash = location.hash;
+    if (hash === '#students') setActiveTab('students');
+    else if (hash === '#faculty') setActiveTab('faculty');
+    else if (hash === '#courses') setActiveTab('courses');
+    else if (hash === '#approvals') setActiveTab('approvals');
+  }, [location]);
 
   const loadData = () => {
     setAllUsers(mockDb.getUsers());
@@ -212,7 +222,7 @@ export const AdminUsers: React.FC = () => {
                   ) : (
                     pendingApprovals.map(u => (
                       <tr key={u.id} className="hover:bg-white/5 transition-colors">
-                        <td className="py-4 pl-6 font-bold text-white">{u.name}</td>
+                        <td className="py-4 pl-6 font-bold text-slate-100">{u.name}</td>
                         <td className="py-4 text-slate-400">{u.email}</td>
                         <td className="py-4 capitalize font-semibold text-slate-300">{u.role}</td>
                         <td className="py-4 text-slate-500">
@@ -264,7 +274,7 @@ export const AdminUsers: React.FC = () => {
                   {students.map(u => (
                     <tr key={u.id} className="hover:bg-white/5 transition-colors">
                       <td className="py-4 pl-6 font-bold text-indigo-400">{u.reg_number}</td>
-                      <td className="py-4 font-semibold text-white">{u.name}</td>
+                      <td className="py-4 font-semibold text-slate-100">{u.name}</td>
                       <td className="py-4 text-slate-400">{u.email}</td>
                       <td className="py-4">
                         <span className={`text-[10px] font-semibold ${u.face_registered ? 'text-emerald-400' : 'text-slate-500'}`}>
@@ -321,7 +331,7 @@ export const AdminUsers: React.FC = () => {
                     const dept = departments.find(d => d.dept_id === u.dept_id);
                     return (
                       <tr key={u.id} className="hover:bg-white/5 transition-colors">
-                        <td className="py-4 pl-6 font-bold text-white">{u.name}</td>
+                        <td className="py-4 pl-6 font-bold text-slate-100">{u.name}</td>
                         <td className="py-4 text-slate-400">{u.email}</td>
                         <td className="py-4 text-slate-500 font-semibold">{dept?.dept_name || 'General Faculty'}</td>
                         <td className="py-4">
@@ -362,7 +372,7 @@ export const AdminUsers: React.FC = () => {
             {/* Create Class Section Form */}
             <div className="glass-card p-6 rounded-3xl space-y-6">
               <div>
-                <h3 className="font-bold text-white text-base">Create Class Section</h3>
+                <h3 className="font-bold text-slate-50 text-base">Create Class Section</h3>
                 <p className="text-xs text-slate-400 mt-1">Add class sections like CSE Section A</p>
               </div>
 
@@ -407,7 +417,7 @@ export const AdminUsers: React.FC = () => {
             {/* Create Subject Course Form */}
             <div className="glass-card p-6 rounded-3xl space-y-6">
               <div>
-                <h3 className="font-bold text-white text-base">Add Subject Course</h3>
+                <h3 className="font-bold text-slate-50 text-base">Add Subject Course</h3>
                 <p className="text-xs text-slate-400 mt-1">Register courses and map them to class & faculty</p>
               </div>
 

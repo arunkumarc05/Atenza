@@ -17,7 +17,16 @@ import {
   CheckSquare, 
   ChevronDown, 
   Shield, 
-  QrCode 
+  QrCode,
+  Activity,
+  Clock,
+  Megaphone,
+  BarChart3,
+  UserCog,
+  Settings,
+  History,
+  HelpCircle,
+  FolderTree
 } from 'lucide-react';
 
 interface SidebarItem {
@@ -25,6 +34,7 @@ interface SidebarItem {
   path: string;
   icon: React.ComponentType<any>;
   roles: ('student' | 'faculty' | 'admin')[];
+  group?: string;
 }
 
 const sidebarItems: SidebarItem[] = [
@@ -38,9 +48,30 @@ const sidebarItems: SidebarItem[] = [
   { name: 'New Session', path: '/faculty/session', icon: CheckSquare, roles: ['faculty'] },
   { name: 'Reports & Export', path: '/faculty/reports', icon: BookOpen, roles: ['faculty'] },
   
-  // Admin Links
-  { name: 'Admin Control', path: '/admin', icon: Shield, roles: ['admin'] },
-  { name: 'User Management', path: '/admin/users', icon: Users, roles: ['admin'] },
+  // Admin Links - MAIN
+  { name: 'Dashboard', path: '/admin', icon: LayoutDashboard, roles: ['admin'], group: 'MAIN' },
+  { name: 'Attendance', path: '/admin/attendance', icon: UserCheck, roles: ['admin'], group: 'MAIN' },
+  { name: 'Timetable', path: '/admin/timetable', icon: Clock, roles: ['admin'], group: 'MAIN' },
+  { name: 'Reports', path: '/admin/reports', icon: BookOpen, roles: ['admin'], group: 'MAIN' },
+  { name: 'Announcements', path: '/admin/announcements', icon: Megaphone, roles: ['admin'], group: 'MAIN' },
+  { name: 'Calendar', path: '/admin/calendar', icon: Calendar, roles: ['admin'], group: 'MAIN' },
+  
+  // Admin Links - MANAGEMENT
+  { name: 'Students', path: '/admin/users#students', icon: Users, roles: ['admin'], group: 'MANAGEMENT' },
+  { name: 'Faculty', path: '/admin/users#faculty', icon: UserCog, roles: ['admin'], group: 'MANAGEMENT' },
+  { name: 'Subjects', path: '/admin/users#courses', icon: BookOpen, roles: ['admin'], group: 'MANAGEMENT' },
+  { name: 'Classes', path: '/admin/users#courses', icon: FolderTree, roles: ['admin'], group: 'MANAGEMENT' },
+  { name: 'Departments', path: '/admin/users#courses', icon: Shield, roles: ['admin'], group: 'MANAGEMENT' },
+  
+  // Admin Links - TOOLS
+  { name: 'Analytics', path: '/admin/analytics', icon: BarChart3, roles: ['admin'], group: 'TOOLS' },
+  { name: 'AI Insights', path: '/admin/insights', icon: Activity, roles: ['admin'], group: 'TOOLS' },
+  { name: 'Export Data', path: '/admin/export', icon: QrCode, roles: ['admin'], group: 'TOOLS' },
+  
+  // Admin Links - SYSTEM
+  { name: 'Settings', path: '/admin/settings', icon: Settings, roles: ['admin'], group: 'SYSTEM' },
+  { name: 'Activity Logs', path: '/admin/logs', icon: History, roles: ['admin'], group: 'SYSTEM' },
+  { name: 'Support', path: '/admin/support', icon: HelpCircle, roles: ['admin'], group: 'SYSTEM' }
 ];
 
 export const DashboardLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -48,15 +79,21 @@ export const DashboardLayout: React.FC<{ children: React.ReactNode }> = ({ child
   const navigate = useNavigate();
   const location = useLocation();
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [darkMode, setDarkMode] = useState(true);
+  const [darkMode, setDarkMode] = useState(() => {
+    const saved = localStorage.getItem('atenza_dark_mode');
+    return saved !== null ? JSON.parse(saved) : true;
+  });
   const [showNotifications, setShowNotifications] = useState(false);
   const [showProfileMenu, setShowProfileMenu] = useState(false);
   const [notifications, setNotifications] = useState<any[]>([]);
+  const [engineStatus, setEngineStatus] = useState<'checking' | 'online' | 'offline'>('checking');
+  const [latency, setLatency] = useState<number | null>(null);
 
-  // Toggle Dark Theme
+  // Toggle Dark Theme with LocalStorage persistence
   useEffect(() => {
     const root = document.documentElement;
     const body = document.body;
+    localStorage.setItem('atenza_dark_mode', JSON.stringify(darkMode));
     if (darkMode) {
       root.classList.add('dark');
       body.classList.remove('light');
@@ -65,6 +102,28 @@ export const DashboardLayout: React.FC<{ children: React.ReactNode }> = ({ child
       body.classList.add('light');
     }
   }, [darkMode]);
+
+  // Real-time backend AI Engine connection checks
+  useEffect(() => {
+    const checkEngine = async () => {
+      const startTime = Date.now();
+      try {
+        const response = await fetch('http://localhost:8000/');
+        if (response.ok) {
+          setEngineStatus('online');
+          setLatency(Date.now() - startTime);
+        } else {
+          setEngineStatus('offline');
+        }
+      } catch (err) {
+        setEngineStatus('offline');
+      }
+    };
+
+    checkEngine();
+    const interval = setInterval(checkEngine, 8000); // Check every 8 seconds
+    return () => clearInterval(interval);
+  }, []);
 
   // Load Notifications
   useEffect(() => {
@@ -100,8 +159,20 @@ export const DashboardLayout: React.FC<{ children: React.ReactNode }> = ({ child
   const activeSidebarItems = sidebarItems.filter(item => item.roles.includes(user.role));
   const unreadCount = notifications.filter(n => !n.is_read).length;
 
+  const groupedItems: { [key: string]: SidebarItem[] } = {};
+  activeSidebarItems.forEach(item => {
+    if (item.group) {
+      if (!groupedItems[item.group]) {
+        groupedItems[item.group] = [];
+      }
+      groupedItems[item.group].push(item);
+    }
+  });
+
+  const hasGroups = Object.keys(groupedItems).length > 0;
+
   return (
-    <div className="min-h-screen flex bg-slate-950 text-slate-100 dark:bg-slate-950 dark:text-slate-100 light:bg-slate-50 light:text-slate-900 transition-colors duration-300">
+    <div className="min-h-screen flex bg-slate-950 text-slate-100 transition-colors duration-300">
       {/* Background radial glows */}
       <div className="fixed inset-0 grid-bg pointer-events-none opacity-40 z-0"></div>
       <div className="fixed top-[-10%] left-[-10%] w-[50%] h-[50%] radial-glow-cyan pointer-events-none z-0"></div>
@@ -118,36 +189,96 @@ export const DashboardLayout: React.FC<{ children: React.ReactNode }> = ({ child
                   <X className="w-6 h-6 text-slate-400" />
                 </button>
               </div>
-              <nav className="space-y-2">
-                {activeSidebarItems.map(item => {
-                  const Icon = item.icon;
-                  const isActive = location.pathname === item.path;
-                  return (
-                    <Link
-                      key={item.path}
-                      to={item.path}
-                      onClick={() => setSidebarOpen(false)}
-                      className={`flex items-center space-x-3 px-4 py-3 rounded-xl transition-all duration-200 ${
-                        isActive 
-                          ? 'bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow-lg shadow-indigo-600/20' 
-                          : 'text-slate-400 hover:bg-slate-800/50 hover:text-slate-200'
-                      }`}
-                    >
-                      <Icon className="w-5 h-5" />
-                      <span className="font-medium text-sm">{item.name}</span>
-                    </Link>
-                  );
-                })}
+              <nav className="space-y-4 max-h-[60vh] overflow-y-auto pr-1">
+                {hasGroups ? (
+                  Object.entries(groupedItems).map(([groupName, items]) => (
+                    <div key={groupName} className="space-y-1">
+                      <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider pl-4 block mt-3 mb-1">
+                        {groupName}
+                      </span>
+                      <div className="space-y-0.5">
+                        {items.map(item => {
+                          const Icon = item.icon;
+                          const isActive = item.path.includes('#')
+                            ? (location.pathname === item.path.split('#')[0] && location.hash === '#' + item.path.split('#')[1])
+                            : (location.pathname === item.path);
+                          return (
+                            <Link
+                              key={item.name}
+                              to={item.path}
+                              onClick={() => setSidebarOpen(false)}
+                              className={`flex items-center space-x-3 px-4 py-2 rounded-xl transition-all duration-200 ${
+                                isActive 
+                                  ? 'bg-gradient-to-r from-indigo-600 to-purple-600 text-white shadow-md' 
+                                  : 'text-slate-400 hover:bg-slate-800/50 hover:text-slate-200'
+                              }`}
+                            >
+                              <Icon className="w-4 h-4" />
+                              <span className="font-semibold text-xs">{item.name}</span>
+                            </Link>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ))
+                ) : (
+                  <div className="space-y-1">
+                    {activeSidebarItems.map(item => {
+                      const Icon = item.icon;
+                      const isActive = location.pathname === item.path;
+                      return (
+                        <Link
+                          key={item.path}
+                          to={item.path}
+                          onClick={() => setSidebarOpen(false)}
+                          className={`flex items-center space-x-3 px-4 py-3 rounded-xl transition-all duration-200 ${
+                            isActive 
+                              ? 'bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow-lg shadow-indigo-600/20' 
+                              : 'text-slate-400 hover:bg-slate-800/50 hover:text-slate-200'
+                          }`}
+                        >
+                          <Icon className="w-5 h-5" />
+                          <span className="font-medium text-sm">{item.name}</span>
+                        </Link>
+                      );
+                    })}
+                  </div>
+                )}
               </nav>
             </div>
             
-            <button
-              onClick={handleLogout}
-              className="flex items-center space-x-3 px-4 py-3 w-full rounded-xl text-red-400 hover:bg-red-500/10 transition-colors duration-200"
-            >
-              <LogOut className="w-5 h-5" />
-              <span className="font-medium text-sm">Logout</span>
-            </button>
+            <div className="space-y-4">
+              {/* Health status monitor widget */}
+              <div className="bg-white/5 rounded-2xl p-3 border border-white/5 flex items-center space-x-3">
+                <div className="relative flex">
+                  {engineStatus === 'online' ? (
+                    <>
+                      <span className="absolute inline-flex h-2 w-2 rounded-full bg-emerald-400 opacity-75 animate-ping"></span>
+                      <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+                    </>
+                  ) : engineStatus === 'offline' ? (
+                    <span className="relative inline-flex rounded-full h-2 w-2 bg-amber-500"></span>
+                  ) : (
+                    <span className="relative inline-flex rounded-full h-2 w-2 bg-slate-500 animate-pulse"></span>
+                  )}
+                </div>
+                <div className="flex-1 min-w-0">
+                  <p className="text-[9px] uppercase tracking-wider font-bold text-slate-400">AI Engine</p>
+                  <p className="text-xs font-semibold text-slate-200 truncate">
+                    {engineStatus === 'online' ? 'Online' : engineStatus === 'offline' ? 'Local Mock' : 'Checking...'}
+                  </p>
+                </div>
+                <Activity className={`w-3.5 h-3.5 ${engineStatus === 'online' ? 'text-emerald-400 animate-pulse' : 'text-amber-400'}`} />
+              </div>
+
+              <button
+                onClick={handleLogout}
+                className="flex items-center space-x-3 px-4 py-3 w-full rounded-xl text-red-400 hover:bg-red-500/10 transition-colors duration-200"
+              >
+                <LogOut className="w-5 h-5" />
+                <span className="font-medium text-sm">Logout</span>
+              </button>
+            </div>
           </div>
         </div>
       )}
@@ -164,35 +295,97 @@ export const DashboardLayout: React.FC<{ children: React.ReactNode }> = ({ child
             </span>
           </div>
 
-          <nav className="space-y-1.5">
-            {activeSidebarItems.map(item => {
-              const Icon = item.icon;
-              const isActive = location.pathname === item.path;
-              return (
-                <Link
-                  key={item.path}
-                  to={item.path}
-                  className={`flex items-center space-x-3 px-4 py-3.5 rounded-xl transition-all duration-300 ${
-                    isActive 
-                      ? 'bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow-md shadow-indigo-600/20 translate-x-1' 
-                      : 'text-slate-400 hover:bg-white/5 hover:text-slate-100'
-                  }`}
-                >
-                  <Icon className="w-5 h-5" />
-                  <span className="font-semibold text-sm">{item.name}</span>
-                </Link>
-              );
-            })}
+          <nav className="space-y-4 max-h-[70vh] overflow-y-auto pr-1">
+            {hasGroups ? (
+              Object.entries(groupedItems).map(([groupName, items]) => (
+                <div key={groupName} className="space-y-1">
+                  <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider pl-4 block mt-3 mb-1">
+                    {groupName}
+                  </span>
+                  <div className="space-y-0.5">
+                    {items.map(item => {
+                      const Icon = item.icon;
+                      const isActive = item.path.includes('#')
+                        ? (location.pathname === item.path.split('#')[0] && location.hash === '#' + item.path.split('#')[1])
+                        : (location.pathname === item.path);
+                      return (
+                        <Link
+                          key={item.name}
+                          to={item.path}
+                          className={`flex items-center space-x-3 px-4 py-2 rounded-xl transition-all duration-200 ${
+                            isActive 
+                              ? 'bg-gradient-to-r from-indigo-600 to-purple-600 text-white shadow-md shadow-indigo-600/10' 
+                              : 'text-slate-400 hover:bg-white/5 hover:text-slate-100'
+                          }`}
+                        >
+                          <Icon className="w-4.5 h-4.5" />
+                          <span className="font-semibold text-xs">{item.name}</span>
+                        </Link>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))
+            ) : (
+              <div className="space-y-1">
+                {activeSidebarItems.map(item => {
+                  const Icon = item.icon;
+                  const isActive = location.pathname === item.path;
+                  return (
+                    <Link
+                      key={item.path}
+                      to={item.path}
+                      className={`flex items-center space-x-3 px-4 py-3.5 rounded-xl transition-all duration-300 ${
+                        isActive 
+                          ? 'bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow-md shadow-indigo-600/20 translate-x-1' 
+                          : 'text-slate-400 hover:bg-white/5 hover:text-slate-100'
+                      }`}
+                    >
+                      <Icon className="w-5 h-5" />
+                      <span className="font-semibold text-sm">{item.name}</span>
+                    </Link>
+                  );
+                })}
+              </div>
+            )}
           </nav>
         </div>
 
-        <button
-          onClick={handleLogout}
-          className="flex items-center space-x-3 px-4 py-3.5 rounded-xl text-red-400 hover:bg-red-500/5 hover:text-red-300 transition-all duration-200"
-        >
-          <LogOut className="w-5 h-5" />
-          <span className="font-semibold text-sm">Logout</span>
-        </button>
+        <div className="mt-auto space-y-4">
+          {/* Health status monitor widget */}
+          <div className="bg-white/5 rounded-2xl p-3 border border-white/5 flex items-center space-x-3">
+            <div className="relative flex">
+              {engineStatus === 'online' ? (
+                <>
+                  <span className="absolute inline-flex h-2 w-2 rounded-full bg-emerald-400 opacity-75 animate-ping"></span>
+                  <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+                </>
+              ) : engineStatus === 'offline' ? (
+                <span className="relative inline-flex rounded-full h-2 w-2 bg-amber-500"></span>
+              ) : (
+                <span className="relative inline-flex rounded-full h-2 w-2 bg-slate-500 animate-pulse"></span>
+              )}
+            </div>
+            <div className="flex-1 min-w-0">
+              <p className="text-[9px] uppercase tracking-wider font-bold text-slate-400">AI Engine</p>
+              <p className="text-xs font-semibold text-slate-200 truncate">
+                {engineStatus === 'online' ? 'Online (Real DB)' : engineStatus === 'offline' ? 'Local Mock Mode' : 'Checking status...'}
+              </p>
+              {engineStatus === 'online' && latency !== null && (
+                <p className="text-[9px] text-emerald-400/80 font-mono mt-0.5">Ping: {latency}ms</p>
+              )}
+            </div>
+            <Activity className={`w-3.5 h-3.5 ${engineStatus === 'online' ? 'text-emerald-400 animate-pulse' : 'text-amber-400'}`} />
+          </div>
+
+          <button
+            onClick={handleLogout}
+            className="flex items-center space-x-3 px-4 py-3.5 w-full rounded-xl text-red-400 hover:bg-red-500/5 hover:text-red-300 transition-all duration-200"
+          >
+            <LogOut className="w-5 h-5" />
+            <span className="font-semibold text-sm">Logout</span>
+          </button>
+        </div>
       </aside>
 
       {/* MAIN CONTAINER */}

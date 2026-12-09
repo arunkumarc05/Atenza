@@ -200,14 +200,32 @@ export const FaceRegister: React.FC = () => {
                   <div className="absolute inset-0 bg-slate-950/20 backdrop-blur-[0.5px]"></div>
                   
                   {/* Bounding bracket indicators */}
-                  <div className="absolute top-[20%] bottom-[20%] left-[30%] right-[30%] border border-cyan-400/40 rounded-2xl flex items-center justify-center">
+                  <div className="absolute top-[20%] bottom-[20%] left-[30%] right-[30%] border border-cyan-400/40 rounded-2xl flex items-center justify-center overflow-hidden">
                     <Scan className="absolute top-2 left-2 w-6 h-6 text-cyan-400" />
                     <Scan className="absolute top-2 right-2 w-6 h-6 text-cyan-400 rotate-90" />
                     <Scan className="absolute bottom-2 left-2 w-6 h-6 text-cyan-400 -rotate-90" />
                     <Scan className="absolute bottom-2 right-2 w-6 h-6 text-cyan-400 rotate-180" />
 
                     {registering && (
-                      <div className="absolute w-full bg-gradient-to-b from-cyan-500/0 via-cyan-400/40 to-cyan-500/0 h-1 border-t border-cyan-400 animate-[bounce_2s_infinite]"></div>
+                      <>
+                        <div className="absolute w-full bg-gradient-to-b from-cyan-500/0 via-cyan-400/40 to-cyan-500/0 h-1 border-t border-cyan-400 animate-[bounce_2s_infinite] z-20"></div>
+                        
+                        {/* Biometric node connection overlay */}
+                        <svg className="absolute inset-0 w-full h-full text-cyan-400/50 pointer-events-none z-10 p-2" viewBox="0 0 100 100" preserveAspectRatio="none">
+                          <circle cx="50" cy="50" r="1.5" className="animate-ping" fill="currentColor" />
+                          <circle cx="40" cy="45" r="1" fill="currentColor" />
+                          <circle cx="60" cy="45" r="1" fill="currentColor" />
+                          <circle cx="50" cy="35" r="1" fill="currentColor" />
+                          <circle cx="50" cy="65" r="1" fill="currentColor" />
+                          <circle cx="35" cy="55" r="1" fill="currentColor" />
+                          <circle cx="65" cy="55" r="1" fill="currentColor" />
+                          <circle cx="45" cy="60" r="1" fill="currentColor" />
+                          <circle cx="55" cy="60" r="1" fill="currentColor" />
+                          
+                          <path d="M50 35 L40 45 M50 35 L60 45 M40 45 L50 50 M60 45 L50 50 M50 50 L50 65 M35 55 L40 45 M65 55 L60 45 M35 55 L45 60 M65 55 L55 60 M45 60 L50 65 M55 60 L50 65" 
+                                stroke="currentColor" strokeWidth="0.25" strokeDasharray="1 1.5" className="animate-[pulse_1.5s_infinite]" />
+                        </svg>
+                      </>
                     )}
                   </div>
                 </div>

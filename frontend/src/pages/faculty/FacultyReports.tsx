@@ -159,9 +159,8 @@ export const FacultyReports: React.FC = () => {
       return;
     }
 
-    // Generate CSV Header
-    let csvContent = "data:text/csv;charset=utf-8,";
-    csvContent += "Registration Number,Student Name,Subject Code,Subject Name,Class,Date,Time,Status,Verification Method\n";
+    // Generate CSV Content
+    let csvContent = "Registration Number,Student Name,Subject Code,Subject Name,Class,Date,Time,Status,Verification Method\n";
 
     // Append Rows
     filteredLogs.forEach(log => {
@@ -169,14 +168,16 @@ export const FacultyReports: React.FC = () => {
       csvContent += row + "\n";
     });
 
-    // Trigger browser download
-    const encodedUri = encodeURI(csvContent);
+    // Trigger browser download via Blob object URL
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
-    link.setAttribute("href", encodedUri);
+    link.setAttribute("href", url);
     link.setAttribute("download", `atenza_attendance_report_${new Date().toISOString().split('T')[0]}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    URL.revokeObjectURL(url);
   };
 
   const handleExportMock = (type: 'PDF' | 'Excel') => {
