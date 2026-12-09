@@ -20,6 +20,17 @@ import { FacultyReports } from './pages/faculty/FacultyReports';
 // Admin Pages
 import { AdminDashboard } from './pages/admin/AdminDashboard';
 import { AdminUsers } from './pages/admin/AdminUsers';
+import { AdminAttendance } from './pages/admin/AdminAttendance';
+import { AdminTimetable } from './pages/admin/AdminTimetable';
+import { AdminReports } from './pages/admin/AdminReports';
+import { AdminAnnouncements } from './pages/admin/AdminAnnouncements';
+import { AdminCalendar } from './pages/admin/AdminCalendar';
+import { AdminAnalytics } from './pages/admin/AdminAnalytics';
+import { AdminInsights } from './pages/admin/AdminInsights';
+import { AdminExport } from './pages/admin/AdminExport';
+import { AdminSettings } from './pages/admin/AdminSettings';
+import { AdminLogs } from './pages/admin/AdminLogs';
+import { AdminSupport } from './pages/admin/AdminSupport';
 
 const queryClient = new QueryClient();
 
@@ -61,9 +72,10 @@ const ProtectedRoute: React.FC<{
         </div>
         <button
           onClick={() => {
-            if (user.role === 'student') window.location.href = '/student';
-            else if (user.role === 'faculty') window.location.href = '/faculty';
-            else window.location.href = '/admin';
+            const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+            if (user.role === 'student') window.location.href = `${base}/student`;
+            else if (user.role === 'faculty') window.location.href = `${base}/faculty`;
+            else window.location.href = `${base}/admin`;
           }}
           className="bg-white/5 border border-white/10 text-xs font-semibold px-4 py-2 rounded-xl text-slate-300 hover:text-white"
         >
@@ -80,7 +92,7 @@ export const App: React.FC = () => {
   return (
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
-        <Router>
+        <Router basename={import.meta.env.BASE_URL}>
           <Routes>
             {/* Public Landing & Authentication */}
             <Route path="/" element={<LandingPage />} />
@@ -168,6 +180,116 @@ export const App: React.FC = () => {
                 <ProtectedRoute allowedRoles={['admin']}>
                   <DashboardLayout>
                     <AdminUsers />
+                  </DashboardLayout>
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/attendance"
+              element={
+                <ProtectedRoute allowedRoles={['admin']}>
+                  <DashboardLayout>
+                    <AdminAttendance />
+                  </DashboardLayout>
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/timetable"
+              element={
+                <ProtectedRoute allowedRoles={['admin']}>
+                  <DashboardLayout>
+                    <AdminTimetable />
+                  </DashboardLayout>
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/reports"
+              element={
+                <ProtectedRoute allowedRoles={['admin']}>
+                  <DashboardLayout>
+                    <AdminReports />
+                  </DashboardLayout>
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/announcements"
+              element={
+                <ProtectedRoute allowedRoles={['admin']}>
+                  <DashboardLayout>
+                    <AdminAnnouncements />
+                  </DashboardLayout>
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/calendar"
+              element={
+                <ProtectedRoute allowedRoles={['admin']}>
+                  <DashboardLayout>
+                    <AdminCalendar />
+                  </DashboardLayout>
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/analytics"
+              element={
+                <ProtectedRoute allowedRoles={['admin']}>
+                  <DashboardLayout>
+                    <AdminAnalytics />
+                  </DashboardLayout>
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/insights"
+              element={
+                <ProtectedRoute allowedRoles={['admin']}>
+                  <DashboardLayout>
+                    <AdminInsights />
+                  </DashboardLayout>
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/export"
+              element={
+                <ProtectedRoute allowedRoles={['admin']}>
+                  <DashboardLayout>
+                    <AdminExport />
+                  </DashboardLayout>
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/settings"
+              element={
+                <ProtectedRoute allowedRoles={['admin']}>
+                  <DashboardLayout>
+                    <AdminSettings />
+                  </DashboardLayout>
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/logs"
+              element={
+                <ProtectedRoute allowedRoles={['admin']}>
+                  <DashboardLayout>
+                    <AdminLogs />
+                  </DashboardLayout>
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/support"
+              element={
+                <ProtectedRoute allowedRoles={['admin']}>
+                  <DashboardLayout>
+                    <AdminSupport />
                   </DashboardLayout>
                 </ProtectedRoute>
               }
