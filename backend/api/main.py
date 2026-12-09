@@ -7,9 +7,15 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 import sys
 import os
+import json
+import uuid
 from dotenv import load_dotenv
 from supabase import create_client, Client
+import psycopg2
+from psycopg2.pool import SimpleConnectionPool
+from contextlib import contextmanager
 
+# Load environment variables
 load_dotenv(dotenv_path=os.path.join(os.path.dirname(__file__), '.env'))  # backend/api/.env (primary)
 load_dotenv(dotenv_path=os.path.join(os.path.dirname(__file__), '../../frontend/.env'), override=False)  # frontend/.env fallback
 
@@ -24,18 +30,38 @@ from AI.liveness_detection.liveness import LivenessDetector
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("atenza.backend")
 
+# Read Environment configs
+DATABASE_URL = os.environ.get("DATABASE_URL") or os.environ.get("NEON_DATABASE_URL")
 SUPABASE_URL = os.environ.get("VITE_SUPABASE_URL")
 SUPABASE_KEY = os.environ.get("VITE_SUPABASE_ANON_KEY")
 
+db_pool = None
 supabase: Client | None = None
-if SUPABASE_URL and SUPABASE_KEY:
+
+if DATABASE_URL:
+    try:
+        db_pool = SimpleConnectionPool(1, 10, DATABASE_URL)
+        logger.info("Neon PostgreSQL connection pool initialized successfully.")
+    except Exception as e:
+        logger.error(f"Failed to initialize Neon PostgreSQL connection pool: {e}")
+elif SUPABASE_URL and SUPABASE_KEY:
     try:
         supabase = create_client(SUPABASE_URL, SUPABASE_KEY)
         logger.info("Supabase client initialized successfully.")
     except Exception as e:
         logger.error(f"Failed to initialize Supabase client: {e}")
 else:
-    logger.warning("Supabase credentials not found. Running in Local Mock Mode.")
+    logger.warning("No database credentials found. Running in Local Mock Mode.")
+
+@contextmanager
+def get_db_connection():
+    if not db_pool:
+        raise Exception("Neon database pool is not initialized.")
+    conn = db_pool.getconn()
+    try:
+        yield conn
+    finally:
+        db_pool.putconn(conn)
 
 app = FastAPI(title="Atenza AI Face Recognition Backend")
 
@@ -80,9 +106,17 @@ def base64_to_cv2(b64_string: str):
 
 @app.get("/")
 def read_root():
+    # Return status and database info
+    db_mode = "Local Mock Mode"
+    if db_pool:
+        db_mode = "Neon PostgreSQL (Online)"
+    elif supabase:
+        db_mode = "Supabase (Online)"
+        
     return {
         "status": "online",
         "service": "Atenza AI Engine",
+        "database_mode": db_mode,
         "detectors": {
             "mediapipe": detector.face_detection is not None,
             "face_recognition": emb_generator.compare_embeddings.__name__ is not None
@@ -116,23 +150,68 @@ async def register_face_frame(payload: RegisterFrameRequest):
             "message": "Failed to extract facial embeddings."
         }
 
-    # Assign current_embedding from the extracted embeddings list
     current_embedding = embeddings[0]
 
     # Save frame embedding
-    if supabase:
+    if db_pool:
         try:
-            # First ensure student exists in students table. If not, this update won't work.
-            # Assuming student profile is already created by frontend auth flow.
+            with get_db_connection() as conn:
+                with conn.cursor() as cur:
+                    # 1. Ensure student profile entry exists in students table
+                    cur.execute("SELECT student_id FROM students WHERE student_id = %s LIMIT 1;", (payload.student_id,))
+                    student_exists = cur.fetchone() is not None
+                    
+                    if not student_exists:
+                        logger.warning(f"Student {payload.student_id} not found in students table. Performing dynamic insert...")
+                        cur.execute(
+                            """
+                            INSERT INTO students (student_id, register_no, name, email) 
+                            VALUES (%s, %s, %s, %s)
+                            ON CONFLICT (student_id) DO NOTHING;
+                            """,
+                            (payload.student_id, f"REG_{payload.student_id[:8].upper()}", f"Student {payload.student_id[:8]}", f"student_{payload.student_id[:8]}@college.edu")
+                        )
+
+                    # 2. Insert/Update face_embeddings table
+                    cur.execute("SELECT embedding_id FROM face_embeddings WHERE student_id = %s LIMIT 1;", (payload.student_id,))
+                    emb_row = cur.fetchone()
+                    if emb_row:
+                        cur.execute(
+                            "UPDATE face_embeddings SET embedding_data = %s WHERE student_id = %s;",
+                            (json.dumps(current_embedding), payload.student_id)
+                        )
+                    else:
+                        cur.execute(
+                            "INSERT INTO face_embeddings (embedding_id, student_id, embedding_data, model_version) VALUES (%s, %s, %s, %s);",
+                            (str(uuid.uuid4()), payload.student_id, json.dumps(current_embedding), "v1")
+                        )
+                    
+                    # 3. Insert/Update face_registrations table
+                    cur.execute("SELECT registration_id FROM face_registrations WHERE student_id = %s LIMIT 1;", (payload.student_id,))
+                    reg_row = cur.fetchone()
+                    if reg_row:
+                        cur.execute(
+                            "UPDATE face_registrations SET image_count = image_count + 1, verified = TRUE WHERE student_id = %s;",
+                            (payload.student_id,)
+                        )
+                    else:
+                        cur.execute(
+                            "INSERT INTO face_registrations (registration_id, student_id, image_count, verified, created_at) VALUES (%s, %s, %s, %s, NOW());",
+                            (str(uuid.uuid4()), payload.student_id, 1, True)
+                        )
+                    conn.commit()
+                    logger.info(f"Successfully saved embedding for student {payload.student_id} to Neon face_embeddings.")
+        except Exception as e:
+            logger.error(f"Failed to save embedding to Neon: {e}")
+    elif supabase:
+        try:
             data = supabase.table("students").update({
                 "face_embedding": current_embedding,
                 "face_registered": True
             }).eq("student_id", payload.student_id).execute()
             
-            # If no rows updated, they might not be in students table yet
             if not data.data:
-                 logger.warning(f"Student {payload.student_id} not found in students table. Registering them from Python...")
-                 # You might need to handle this based on your exact schema, maybe insert into students.
+                 logger.warning(f"Student {payload.student_id} not found in students table.")
             else:
                  logger.info(f"Saved embedding for student {payload.student_id} to Supabase.")
         except Exception as e:
@@ -193,11 +272,62 @@ async def detect_class_frame(payload: DetectFrameRequest):
         matched_student = None
         best_confidence = 0.0
 
-        if supabase:
+        if db_pool:
+            try:
+                students = []
+                with get_db_connection() as conn:
+                    with conn.cursor() as cur:
+                        # Fetch embeddings from face_embeddings table
+                        cur.execute("SELECT student_id, embedding_data FROM face_embeddings;")
+                        rows = cur.fetchall()
+                        for row in rows:
+                            db_emb = row[1]
+                            if isinstance(db_emb, str):
+                                db_emb = json.loads(db_emb)
+                            students.append({
+                                "student_id": str(row[0]),
+                                "face_embedding": db_emb
+                            })
+                
+                for student in students:
+                    db_emb = student.get("face_embedding")
+                    if db_emb:
+                        is_match, conf = emb_generator.compare_embeddings(current_embedding, db_emb)
+                        if is_match and conf > best_confidence:
+                            best_confidence = conf
+                            matched_student = student["student_id"]
+                
+                if matched_student:
+                    # Insert into attendance_records table
+                    try:
+                        with get_db_connection() as conn:
+                            with conn.cursor() as cur:
+                                # Fetch session to verify it exists
+                                cur.execute("SELECT session_id FROM attendance_sessions WHERE session_id = %s LIMIT 1;", (payload.session_id,))
+                                session_row = cur.fetchone()
+                                
+                                if session_row:
+                                    # Perform select check to prevent duplicate key constraint
+                                    cur.execute("SELECT attendance_id FROM attendance_records WHERE session_id = %s AND student_id = %s LIMIT 1;", (payload.session_id, matched_student))
+                                    existing_att = cur.fetchone()
+                                    
+                                    if not existing_att:
+                                        cur.execute(
+                                            """
+                                            INSERT INTO attendance_records (attendance_id, session_id, student_id, attendance_status, marked_at)
+                                            VALUES (%s, %s, %s, %s, NOW());
+                                            """,
+                                            (str(uuid.uuid4()), payload.session_id, matched_student, 'Present')
+                                        )
+                                        conn.commit()
+                                        logger.info(f"Marked attendance for student {matched_student} in Neon attendance_records.")
+                    except Exception as e:
+                        logger.error(f"Error marking attendance: {e}")
+            except Exception as e:
+                logger.error(f"Neon DB error: {e}")
+        elif supabase:
             try:
                 # Fetch students enrolled in the subject of this session
-                # For simplicity in this endpoint, we'll fetch all students with registered faces
-                # In production, use session_id -> subject_id -> class_id -> students
                 students_res = supabase.table("students").select("student_id, face_embedding").eq("face_registered", True).execute()
                 students = students_res.data
                 
@@ -210,9 +340,7 @@ async def detect_class_frame(payload: DetectFrameRequest):
                             matched_student = student["student_id"]
                 
                 if matched_student:
-                    # Insert into attendance table
                     try:
-                        # Fetch subject_id from session
                         session_res = supabase.table("attendance_sessions").select("subject_id").eq("session_id", payload.session_id).single().execute()
                         subject_id = session_res.data.get("subject_id") if session_res.data else None
                         
@@ -226,9 +354,7 @@ async def detect_class_frame(payload: DetectFrameRequest):
                                 "confidence_score": float(best_confidence)
                             }).execute()
                     except Exception as e:
-                        # Might fail due to unique constraint if already marked present
                         logger.error(f"Error marking attendance: {e}")
-                        
             except Exception as e:
                 logger.error(f"Supabase DB error: {e}")
         else:
